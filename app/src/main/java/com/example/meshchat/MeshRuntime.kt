@@ -161,6 +161,7 @@ object MeshRuntime {
     private fun addDiag(s: String) {
         synchronized(diagLines) { diagLines.addLast(Ui.clock() + " " + s); while (diagLines.size > 40) diagLines.removeFirst() }
     }
+    fun logTransport(s: String) = addDiag(s)
 
     fun diag(): String {
         val head = ble?.diag() ?: "mesh is off"
@@ -560,6 +561,7 @@ object MeshRuntime {
         messenger = m
         running = true
         b.start()
+        TransportMatrix.probe(appCtx, ::addDiag)
         handler.postDelayed(announcer, 3_000)
         handler.postDelayed(outboxLoop, 5_000)
         ui?.invoke()
@@ -569,6 +571,7 @@ object MeshRuntime {
     fun stop() {
         handler.removeCallbacks(announcer)
         handler.removeCallbacks(outboxLoop)
+        TransportMatrix.close()
         ble?.stop(); ble = null
         messenger?.peers()?.let { cached = it }
         messenger = null
@@ -676,6 +679,17 @@ object MeshRuntime {
         val rTxt = replyTo?.text?.take(120) ?: ""
         m.sendPublicReply(text, rId, rAuth, rTxt)
         store.addMsg("public", true, System.currentTimeMillis(), text, false, null, name, fingerprint(), true, rId, rAuth, rTxt)
+        ui?.invoke()
+        return true
+    }
+
+    fun sendGatewayMessage(senderName: String, text: String): Boolean {
+        if (!inited) return false
+        val cleanName = senderName.trim().ifEmpty { "Guest" }.take(24)
+        val cleanText = text.trim().take(1000)
+        if (cleanText.isEmpty()) return false
+        messenger?.sendPublicReply("$cleanName: $cleanText", "", "", "")
+        store.addMsg("public", false, System.currentTimeMillis(), cleanText, false, null, cleanName, "gateway", true, "", "", "")
         ui?.invoke()
         return true
     }

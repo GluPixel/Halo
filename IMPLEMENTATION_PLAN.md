@@ -452,3 +452,18 @@ views, no new dependencies.
 - Still to map from the mocks: Settings as its own screen (screen 05) is currently the My profile
   screen, and the QR block on peer detail lives on the standalone verify flow (both noted by the
   designer as acceptable deviations).
+
+
+## v9 slice: transport matrix, Wi-Fi Aware probe, and Share by Wi-Fi gateway
+
+- `Transports.kt`: added `TransportMode` (`BLE_GATT`, `BLE_L2CAP_COC`, `WIFI_AWARE`, `WIFI_DIRECT`,
+  `LAN_TCP`, `GATEWAY_WEB`) and `TransportMatrix.probe(...)` to detect 2M PHY and Wi-Fi Aware
+  availability, attach a `WifiAwareSession` when permitted, log capabilities in `Connection log`,
+  and keep `BLE_GATT` as the explicit default with clean fallback.
+- `WifiGateway.kt`: added "Share by Wi-Fi" using `LocalOnlyHotspot` + an embedded `ServerSocket`
+  HTTP server with captive-portal redirects (`/generate_204`, `/hotspot-detect.html`,
+  `/connecttest.txt`, `/ncsi.txt`) serving a self-contained web chat (`/`, `/api/messages`,
+  `/api/send`) bridged into `MeshRuntime.sendGatewayMessage(...)` for Nearby/Public mesh.
+- `MainActivity.kt` & `AndroidManifest.xml`: added `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`,
+  `ACCESS_NETWORK_STATE`, and `NEARBY_WIFI_DEVICES`, plus the "Share by Wi-Fi" row in My profile
+  showing SSID, passphrase, local URL, connected guest count, and the internet-loss notice.

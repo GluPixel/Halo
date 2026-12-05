@@ -297,6 +297,14 @@ class MainActivity : Activity() {
             ).show()
             return
         }
+        if (code == 102) {
+            if (WifiGateway.hasPermission(this)) {
+                openWifiGateway()
+            } else {
+                Toast.makeText(this, "Wi-Fi permission is needed to share by Wi-Fi", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         if (hasBluetoothPermissions()) {
             startMesh()
             stack.clear()
@@ -304,6 +312,49 @@ class MainActivity : Activity() {
         } else {
             Toast.makeText(this, "Bluetooth permission is needed to find nearby phones", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun openWifiGateway() {
+        val ctx = this
+        if (!WifiGateway.hasPermission(ctx)) {
+            requestPermissions(arrayOf(WifiGateway.requiredPermission()), 102)
+            return
+        }
+        val msgView = TextView(ctx).apply {
+            textSize = 13f
+            setTextColor(pal.text)
+            setPadding(dp(20), dp(10), dp(20), dp(6))
+        }
+        fun renderGatewayState() {
+            val st = WifiGateway.state
+            msgView.text = when {
+                st.error.isNotEmpty() -> "Could not start Wi-Fi gateway: ${st.error}"
+                st.starting -> "Starting local Wi-Fi hotspot…"
+                st.active ->
+                    "Wi-Fi network: ${st.ssid}\n" +
+                        "Password: ${st.passphrase}\n" +
+                        "Open in browser: ${st.url}\n" +
+                        "Connected guests: ${st.clients}\n\n" +
+                        "Note: joiners lose internet while connected to this Wi-Fi."
+                else -> "Wi-Fi gateway is stopped."
+            }
+        }
+        WifiGateway.start(ctx) { renderGatewayState() }
+        renderGatewayState()
+        AlertDialog.Builder(ctx)
+            .setTitle("Share by Wi-Fi")
+            .setView(msgView)
+            .setPositiveButton("Copy link") { _, _ ->
+                val url = WifiGateway.state.url
+                if (url.isNotEmpty()) {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Halo Wi-Fi link", url))
+                    Toast.makeText(ctx, "Link copied", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("Stop") { _, _ -> WifiGateway.stop() }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun push(f: () -> Screen) { stack.add(f); show(f()) }
@@ -2016,6 +2067,8 @@ class MainActivity : Activity() {
                 addView(settingRow("Mesh", subLabel("Bluetooth mesh on this phone"), meshSwitch))
                 addView(divider())
                 addView(settingRow("Show older builds", subLabel("Let phones on builds before v6 appear"), legacySwitch))
+                addView(divider())
+                addView(settingRow("Share by Wi-Fi", subLabel("Local web chat for iPhone or no-app joiners"), chevron()) { openWifiGateway() })
                 addView(divider())
                 addView(settingRow("Connection log", subLabel("Links, radio details and the last crash"), chevron()) { showLog() })
                 addView(divider())
